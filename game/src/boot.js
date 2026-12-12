@@ -15,11 +15,14 @@ import { playSound, setMuted } from './audio.js';
 const params = new URLSearchParams(location.search);
 const seed = params.has('seed') ? seedFromText(params.get('seed')) : (Math.random() * 1e9) >>> 0;
 
-function newRun(difficulty = 'keeper') {
-  const rng = makeRng(seed);
+let currentSeed = seed;
+
+function newRun(difficulty = 'keeper', freshSeed = false) {
+  if (freshSeed) currentSeed = (Math.random() * 1e9) >>> 0;
+  const rng = makeRng(currentSeed);
   const maxHp = difficulty === 'gentle' ? 88 : difficulty === 'swarm' ? 72 : 80;
   return {
-    seed,
+    seed: currentSeed,
     rng,
     difficulty,
     screen: 'title',
@@ -223,6 +226,7 @@ function resolveEvent(choiceIndex) {
 }
 
 function combatWon() {
+  if (!run.combat) return;
   const nodeType = run.combat.nodeType;
   if (nodeType === 'boss') {
     run.screen = 'victory';
@@ -250,7 +254,8 @@ function combatWon() {
 }
 
 function afterCombatCheck() {
-  if (!run.combat) return false;
+  if (!run.combat || run.combat.ending) return false;
+  if (run.combat.phase === 'won' || run.combat.phase === 'lost') run.combat.ending = true;
   if (run.combat.phase === 'won') {
     setTimeout(combatWon, 650);
     return true;
@@ -299,7 +304,7 @@ function shopPrice(base) {
 
 const actions = {
   difficulty(arg) {
-    run = newRun(arg);
+    run = newRun(arg, true);
     playSound('click');
     draw();
   },
@@ -310,7 +315,7 @@ const actions = {
   },
   restart() {
     const difficulty = run.difficulty;
-    run = newRun(difficulty);
+    run = newRun(difficulty, true);
     run.screen = 'map';
     draw();
   },
